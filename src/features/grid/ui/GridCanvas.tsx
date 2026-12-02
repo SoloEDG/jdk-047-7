@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { CellEvent, Grid } from '../../../shared/types';
 import { regionAt } from '../../../shared/grid';
 interface Props { grid: Grid; size: number; events: CellEvent[]; disabled: boolean; onPaint: (from: number, to: number, value: number) => void }
+export type EdgeMark = { edge: 'N' | 'E' | 'S' | 'W'; color: string; active?: boolean; label?: string };
+interface CanvasProps extends Props { edgeMarks?: EdgeMark[] }
 const colors = ['#367e89', '#d77b60', '#7472a3', '#af8d4e'];
-export function GridCanvas({ grid, size, events, disabled, onPaint }: Props) {
+export function GridCanvas({ grid, size, events, disabled, onPaint, edgeMarks }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stroke = useRef<{ last: number; value: number } | null>(null);
   useEffect(() => {
@@ -36,7 +38,26 @@ export function GridCanvas({ grid, size, events, disabled, onPaint }: Props) {
     context.moveTo(canvas.width / 2, 0); context.lineTo(canvas.width / 2, canvas.height);
     context.moveTo(0, canvas.height / 2); context.lineTo(canvas.width, canvas.height / 2);
     context.stroke();
-  }, [grid, size, events]);
+    context.setLineDash([]);
+    // 接口边缘标记：把被接线的边缘整行/列叠色并描边，流动发生时加粗发光。
+    for (const mark of edgeMarks ?? []) {
+      context.save();
+      context.strokeStyle = mark.color;
+      context.fillStyle = mark.color;
+      context.globalAlpha = mark.active ? 0.95 : 0.55;
+      context.lineWidth = mark.active ? 5 : 3;
+      context.shadowColor = mark.color;
+      context.shadowBlur = mark.active ? 12 : 0;
+      context.beginPath();
+      const inset = 2;
+      if (mark.edge === 'N') { context.moveTo(inset, inset); context.lineTo(canvas.width - inset, inset); }
+      if (mark.edge === 'S') { context.moveTo(inset, canvas.height - inset); context.lineTo(canvas.width - inset, canvas.height - inset); }
+      if (mark.edge === 'W') { context.moveTo(inset, inset); context.lineTo(inset, canvas.height - inset); }
+      if (mark.edge === 'E') { context.moveTo(canvas.width - inset, inset); context.lineTo(canvas.width - inset, canvas.height - inset); }
+      context.stroke();
+      context.restore();
+    }
+  }, [grid, size, events, edgeMarks]);
   function locate(event: React.PointerEvent<HTMLCanvasElement>): number {
     const box = event.currentTarget.getBoundingClientRect();
     const x = Math.min(size - 1, Math.max(0, Math.floor((event.clientX - box.left) / box.width * size)));

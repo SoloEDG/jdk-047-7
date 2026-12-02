@@ -1,4 +1,6 @@
 import type { Performance } from '../../../shared/types';
+import { validateEnsembleTake } from '../../ensemble/lib/validateEnsemble';
+import type { AnyTake } from '../model/anyTake';
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const integer = (value: unknown, low: number, high: number) => typeof value === 'number' && Number.isInteger(value) && value >= low && value <= high;
 const finite = (value: unknown, low: number, high: number) => typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
@@ -18,4 +20,13 @@ export function validatePerformance(value: unknown): asserts value is Performanc
     const rhythm = frame.rhythm;
     if (!object(rhythm) || !finite(rhythm.bpm, 40, 200) || !Array.isArray(rhythm.gates) || rhythm.gates.length !== 4 || !rhythm.gates.every(row => Array.isArray(row) && row.length === 16 && row.every(n => typeof n === 'boolean'))) throw new Error('演出包含非法节奏');
   }
+}
+
+/** 按版本分派：v1 单网格演出或 v2 双网格合奏演出。 */
+export function validateAnyTake(value: unknown): asserts value is AnyTake {
+  if (object(value) && (value.kind === 'ensemble' || value.version === 2)) {
+    validateEnsembleTake(value);
+    return;
+  }
+  validatePerformance(value);
 }
